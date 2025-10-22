@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vibrant Profile Cap Editor</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* --- General Styling & Vibrant Background --- */
+        body {
+            /* Radial Gradient Background: Deep Purple to Electric Blue/Teal */
+            background: radial-gradient(circle at top left, #4f46e5, #00BCD4, #7c3aed); 
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 1.5rem;
+        }
+
+        /* Card Styling for better visual appeal */
+        .card-container {
+            background-color: rgba(255, 255, 255, 0.95); /* Semi-transparent white */
+            backdrop-filter: blur(10px); /* Subtle blur effect */
+            border-radius: 2rem; /* Larger radius for modern look */
+            box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.4); /* Stronger shadow */
+            max-width: 550px; /* Slightly wider card */
+        }
+
+        /* --- Cap Element Styling (Updated Lighter Mint Green: #98F7C6) --- */
+        #draggable-cap {
+            position: absolute;
+            cursor: grab;
+            user-select: none;
+            z-index: 20;
+            transition: opacity 0.3s;
+        }
+
+        .cap-dome {
+            /* Cap Color: Lighter Mint Green #98F7C6 */
+            background-color: #98F7C6; 
+            width: 100%;
+            height: 66.66%; 
+            border-top-left-radius: 50%;
+            border-top-right-radius: 50%;
+            position: relative;
+            /* Inner shadow for 3D depth */
+            box-shadow: inset 0 -5px 15px rgba(0, 0, 0, 0.3); 
+            /* Border Color: Darker Mint for contrast #6FEBB3 */
+            border: 3px solid #6FEBB3; 
+            box-sizing: border-box;
+        }
+
+        .cap-brim {
+            /* Cap Color: Lighter Mint Green #98F7C6 */
+            background-color: #98F7C6; 
+            width: 120%;
+            height: 33.33%; 
+            position: absolute;
+            bottom: -5%;
+            left: -10%;
+            border-radius: 0 0 50% 50% / 0 0 15px 15px;
+            transform: rotate(-3deg);
+            z-index: -1;
+            /* Outer shadow for realism */
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.5);
+            /* Border Color: Darker Mint for contrast #6FEBB3 */
+            border-bottom: 3px solid #6FEBB3;
+        }
+
+        /* Lightning Icon Styling */
+        .icon-logo {
+            position: absolute;
+            top: 25%; 
+            left: 50%;
+            transform: translateX(-50%);
+            width: 50%; /* Smaller icon for better fit */
+            height: 50%;
+            /* Electric Yellow color */
+            fill: #FDE047; 
+            /* Stronger shadow for glow effect */
+            filter: drop-shadow(0 0 5px rgba(253, 224, 71, 0.9)) drop-shadow(1px 1px 1px rgba(0, 0, 0, 0.6));
+        }
+        
+        .icon-logo svg {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+        }
+
+        /* --- Profile Container & Image Styling --- */
+        #profile-container {
+            position: relative;
+            width: 320px; /* Standard image area */
+            height: 320px;
+            background-color: #374151;
+            overflow: hidden;
+            touch-action: none; 
+            transition: all 0.5s ease;
+        }
+        #profile-image {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 0.75rem;
+            transition: opacity 0.5s;
+        }
+        
+        /* Initial State Placeholder */
+        .initial-state {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #d1d5db;
+            text-align: center;
+        }
+        
+        /* Button Styles for better effects */
+        .action-button {
+            transition: all 0.3s ease;
+            transform: translateY(0);
+        }
+        .action-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="w-full card-container p-6 sm:p-10 rounded-3xl border border-gray-100/50">
+        <h1 class="text-4xl font-extrabold text-gray-900 mb-2 text-center tracking-tight">Cap Profile Creator</h1>
+        <p class="text-gray-600 mb-8 text-center text-lg">Upload your picture, scale the cap, and drag it to fit perfectly.</p>
+
+        <!-- File Upload Input (Fuchsia Button) -->
+        <label for="file-upload" class="block w-full text-center py-4 mb-8 cursor-pointer bg-fuchsia-600 hover:bg-fuchsia-700 transition duration-300 rounded-xl text-white font-bold text-xl shadow-xl shadow-fuchsia-500/50 action-button">
+            Upload Profile Picture
+        </label>
+        <input type="file" id="file-upload" accept="image/*" class="hidden" onchange="loadProfileImage(event)">
+
+        <!-- Cap Size Slider Control -->
+        <div class="mb-8">
+            <label for="cap-size-slider" class="block text-sm font-bold text-gray-700 mb-3">
+                Adjust Cap Size: <span id="cap-size-value" class="text-fuchsia-600">100%</span>
+            </label>
+            <input type="range" id="cap-size-slider" min="0.5" max="2.0" step="0.05" value="1.0" 
+                    oninput="adjustCapSize(event)"
+                    class="w-full h-2 bg-fuchsia-200 rounded-lg appearance-none cursor-pointer range-lg disabled:opacity-30" disabled>
+        </div>
+
+        <!-- Profile Picture and Draggable Cap Area -->
+        <div id="image-editor-area" class="relative flex justify-center p-4 bg-gray-100 rounded-2xl shadow-inner mb-8">
+            <div id="profile-container" class="rounded-xl shadow-2xl">
+                <!-- Image Display Area -->
+                <img id="profile-image" src="" alt="Profile Picture" class="opacity-0">
+
+                <!-- Initial State Message -->
+                <div id="initial-message" class="initial-state absolute inset-0 text-xl pointer-events-none">
+                    <svg class="w-14 h-14 mb-3 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-9-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    <span>Upload an image to start editing</span>
+                </div>
+            </div>
+
+            <!-- Draggable Cap Element (Mint Green, Initially Hidden) -->
+            <div id="draggable-cap" class="opacity-0">
+                <div class="cap-dome">
+                    <div class="icon-logo">
+                        <!-- New Lightning Bolt SVG Icon -->
+                        <svg viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M11 15.353V20.5H13V15.353H15.867L12 3.5L8.133 15.353H11Z"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="cap-brim"></div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-col sm:flex-row space-y-4 sm:space-y-0 sm:space-x-4">
+            <button id="save-button" onclick="saveImage()" class="flex-1 py-3 bg-emerald-500 hover:bg-emerald-600 transition duration-200 rounded-lg text-white font-bold text-lg shadow-xl shadow-emerald-500/50 action-button opacity-50 cursor-not-allowed" disabled>
+                Download Final Image
+            </button>
+            <button id="reset-button" onclick="resetApp()" class="flex-1 py-3 bg-rose-500 hover:bg-rose-600 transition duration-200 rounded-lg text-white font-bold text-lg shadow-xl shadow-rose-500/50 action-button">
+                Reset
+            </button>
+        </div>
+        
+        <!-- Save Message Box (Replaces alert) -->
+        <div id="message-box" class="mt-4 p-4 rounded-lg bg-yellow-100 text-yellow-800 font-medium text-center hidden"></div>
+
+    </div>
+
+    <script>
+        // --- Configuration & Global State ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const BASE_CAP_WIDTH = 150; // Base screen width of the cap
+        const BASE_CAP_HEIGHT = 75; // Base screen height of the cap
+        let currentCapScale = 1.0; 
+        
+        // NEW COLOR CONSTANTS
+        const CAP_COLOR = '#98F7C6'; // Lighter Mint Green
+        const LOGO_COLOR = '#FDE047'; // Electric Yellow Logo Color
+        const BORDER_COLOR = '#6FEBB3'; // Darker Mint for contrast
+        const LIGHTNING_PATH = "M11 15.353V20.5H13V15.353H15.867L12 3.5L8.133 15.353H11Z";
+
+
+        // --- DOM Elements ---
+        const profileImage = document.getElementById('profile-image');
+        const profileContainer = document.getElementById('profile-container');
+        const draggableCap = document.getElementById('draggable-cap');
+        const initialMessage = document.getElementById('initial-message');
+        const saveButton = document.getElementById('save-button');
+        const messageBox = document.getElementById('message-box');
+        const sizeSlider = document.getElementById('cap-size-slider');
+        const sizeValueSpan = document.getElementById('cap-size-value');
+
+        // --- Dragging State Variables ---
+        let isDragging = false;
+        let offset = { x: 0, y: 0 };
+        let containerRect; 
+
+        /**
+         * Initializes the cap size and position.
+         */
+        function initializeCap() {
+            currentCapScale = parseFloat(sizeSlider.value);
+            const initialWidth = BASE_CAP_WIDTH * currentCapScale;
+            const initialHeight = BASE_CAP_HEIGHT * currentCapScale;
+            
+            draggableCap.style.width = `${initialWidth}px`;
+            draggableCap.style.height = `${initialHeight}px`;
+
+            // Center the cap on the image
+            draggableCap.style.left = `${(profileContainer.offsetWidth - initialWidth) / 2}px`;
+            draggableCap.style.top = `${(profileContainer.offsetHeight - initialHeight) * 0.25}px`; // Start high up
+        }
+
+        /**
+         * Displays a temporary message to the user.
+         */
+        function showMessage(message, bgColor = 'bg-yellow-100', textColor = 'text-yellow-800') {
+            messageBox.textContent = message;
+            messageBox.className = `mt-4 p-4 rounded-lg ${bgColor} ${textColor} font-medium text-center`;
+            messageBox.style.display = 'block';
+            setTimeout(() => {
+                messageBox.style.display = 'none';
+            }, 3000);
+        }
+
+        /**
+         * Handles the file upload and displays the image.
+         */
+        function loadProfileImage(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                profileImage.src = e.target.result;
+                profileImage.onload = () => {
+                    profileImage.classList.remove('opacity-0');
+                    initialMessage.classList.add('hidden');
+                    
+                    // Enable controls
+                    draggableCap.classList.remove('opacity-0');
+                    saveButton.disabled = false;
+                    saveButton.classList.remove('opacity-50', 'cursor-not-allowed');
+                    sizeSlider.disabled = false;
+                    
+                    // Set initial cap size/position
+                    initializeCap();
+
+                    showMessage("Image loaded! Adjust the cap size and drag it into position.", 'bg-indigo-100', 'text-indigo-800');
+                    containerRect = profileContainer.getBoundingClientRect();
+                };
+            };
+            reader.readAsDataURL(file);
+        }
+        
+        /**
+         * Handles cap size changes from the slider.
+         */
+        function adjustCapSize(event) {
+            currentCapScale = parseFloat(event.target.value);
+            const newWidth = BASE_CAP_WIDTH * currentCapScale;
+            const newHeight = BASE_CAP_HEIGHT * currentCapScale;
+
+            // Update display value
+            sizeValueSpan.textContent = `${Math.round(currentCapScale * 100)}%`;
+
+            // Calculate new position to keep the cap roughly centered relative to its current screen position
+            const oldWidth = draggableCap.offsetWidth;
+            const oldHeight = draggableCap.offsetHeight;
+            const currentX = parseFloat(draggableCap.style.left.replace('px', ''));
+            const currentY = parseFloat(draggableCap.style.top.replace('px', ''));
+
+            // Shift position to keep the center stable when scaling
+            const shiftX = (oldWidth - newWidth) / 2;
+            const shiftY = (oldHeight - newHeight) / 2;
+
+            const newX = currentX + shiftX;
+            const newY = currentY + shiftY;
+            
+            // Apply new dimensions and position
+            draggableCap.style.width = `${newWidth}px`;
+            draggableCap.style.height = `${newHeight}px`;
+
+            // Apply new position, clamping it inside the container bounds
+            draggableCap.style.left = `${Math.max(0, Math.min(newX, profileContainer.offsetWidth - newWidth))}px`;
+            draggableCap.style.top = `${Math.max(0, Math.min(newY, profileContainer.offsetHeight - newHeight))}px`;
+        }
+
+
+        // --- Drag and Drop Logic (Mouse and Touch) ---
+
+        /**
+         * Gets the client coordinates from a mouse or touch event.
+         */
+        function getClientCoords(event) {
+            if (event.touches) {
+                return {
+                    clientX: event.touches[0].clientX,
+                    clientY: event.touches[0].clientY
+                };
+            }
+            return {
+                clientX: event.clientX,
+                clientY: event.clientY
+            };
+        }
+
+        function startDrag(event) {
+            if (profileImage.classList.contains('opacity-0')) return;
+            
+            event.preventDefault(); 
+            isDragging = true;
+            draggableCap.style.cursor = 'grabbing';
+            containerRect = profileContainer.getBoundingClientRect(); 
+
+            const coords = getClientCoords(event);
+            const capRect = draggableCap.getBoundingClientRect();
+            
+            // Calculate offset relative to the viewport
+            offset.x = coords.clientX - capRect.left;
+            offset.y = coords.clientY - capRect.top;
+
+            // Add global move and end listeners
+            document.addEventListener('mousemove', drag, { passive: false });
+            document.addEventListener('mouseup', endDrag);
+            document.addEventListener('touchmove', drag, { passive: false });
+            document.addEventListener('touchend', endDrag);
+        }
+
+        function drag(event) {
+            if (!isDragging) return;
+            
+            event.preventDefault(); // Stop mobile scrolling
+
+            const coords = getClientCoords(event);
+
+            // Calculate new position relative to the document
+            let newX = coords.clientX - offset.x;
+            let newY = coords.clientY - offset.y;
+
+            // Calculate position relative to the profile container (0, 0)
+            let relativeX = newX - containerRect.left;
+            let relativeY = newY - containerRect.top;
+            
+            const capWidth = draggableCap.offsetWidth;
+            const capHeight = draggableCap.offsetHeight;
+            const containerWidth = containerRect.width;
+            const containerHeight = containerRect.height;
+
+            // Boundary checking: keep the cap inside the container
+            relativeX = Math.max(0, Math.min(relativeX, containerWidth - capWidth));
+            relativeY = Math.max(0, Math.min(relativeY, containerHeight - capHeight));
+
+            // Apply new position
+            draggableCap.style.left = `${relativeX}px`;
+            draggableCap.style.top = `${relativeY}px`;
+        }
+
+        function endDrag() {
+            isDragging = false;
+            draggableCap.style.cursor = 'grab';
+            
+            // Remove listeners
+            document.removeEventListener('mousemove', drag);
+            document.removeEventListener('mouseup', endDrag);
+            document.removeEventListener('touchmove', drag);
+            document.removeEventListener('touchend', endDrag);
+        }
+
+        // Initialize listeners on the cap element
+        draggableCap.addEventListener('mousedown', startDrag);
+        draggableCap.addEventListener('touchstart', startDrag);
+
+
+        /**
+         * Combines the image and the cap overlay onto a canvas and downloads the result.
+         */
+        function saveImage() {
+            if (profileImage.classList.contains('opacity-0')) {
+                showMessage("Please upload an image first!", 'bg-red-100', 'text-red-800');
+                return;
+            }
+            
+            // 1. Create a temporary canvas
+            const canvas = document.createElement('canvas');
+            const img = profileImage;
+            
+            // Set canvas dimensions to the image's natural dimensions for best quality
+            canvas.width = img.naturalWidth;
+            canvas.height = img.naturalHeight;
+            const ctx = canvas.getContext('2d');
+
+            // 2. Draw the profile image onto the canvas
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+            // 3. Calculate scaling factor and cap position relative to the natural image size
+            const scaleFactorX = img.naturalWidth / profileContainer.offsetWidth;
+            const scaleFactorY = img.naturalHeight / profileContainer.offsetHeight;
+
+            const capRect = draggableCap.getBoundingClientRect();
+            const containerRect = profileContainer.getBoundingClientRect();
+
+            // Calculate cap's top-left corner relative to the original image's coordinates
+            const capRelativeX = (capRect.left - containerRect.left) * scaleFactorX;
+            const capRelativeY = (capRect.top - containerRect.top) * scaleFactorY;
+            
+            // Cap's scaled size (using current screen size which reflects the slider value)
+            const capWidthScaled = draggableCap.offsetWidth * scaleFactorX;
+            const capHeightScaled = draggableCap.offsetHeight * scaleFactorY;
+
+            // 4. Use the cap's inner HTML to create an SVG for canvas drawing.
+            // This SVG needs to reconstruct the cap structure purely using SVG elements/HTML/CSS
+            const svgMarkup = `
+                <svg xmlns="http://www.w3.org/2000/svg" width="${BASE_CAP_WIDTH}" height="${BASE_CAP_HEIGHT * 1.5}" viewBox="0 0 150 110">
+                    <defs>
+                        <style>
+                            .dome-style {
+                                fill: ${CAP_COLOR};
+                                stroke: ${BORDER_COLOR};
+                                stroke-width: 3;
+                                filter: url(#domeShadow);
+                            }
+                            .brim-style {
+                                fill: ${CAP_COLOR};
+                                stroke: ${BORDER_COLOR};
+                                stroke-width: 0 0 3 0; /* Only bottom border */
+                                filter: url(#brimShadow);
+                            }
+                            .icon-style {
+                                fill: ${LOGO_COLOR};
+                                filter: url(#iconGlow);
+                            }
+                        </style>
+                        <!-- Filter for Dome Inner Shadow (Approximation) -->
+                        <filter id="domeShadow" x="-50%" y="-50%" width="200%" height="200%">
+                            <feOffset result="offOut" in="SourceGraphic" dx="0" dy="5"/>
+                            <feGaussianBlur result="blurOut" in="offOut" stdDeviation="3"/>
+                            <feBlend in="SourceGraphic" in2="blurOut" mode="normal"/>
+                        </filter>
+                        <!-- Filter for Brim Outer Shadow -->
+                        <filter id="brimShadow" x="-50%" y="-50%" width="200%" height="200%">
+                            <feDropShadow dx="0" dy="8" stdDeviation="5" flood-color="black" flood-opacity="0.5"/>
+                        </filter>
+                        <!-- Filter for Icon Glow -->
+                        <filter id="iconGlow" x="-50%" y="-50%" width="200%" height="200%">
+                            <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#FDE047" flood-opacity="0.9"/>
+                        </filter>
+                    </defs>
+
+                    <!-- Brim (Drawn first to be behind the dome, using rotation/skew to approximate the CSS transform) -->
+                    <g transform="translate(0, 30) rotate(-3)"> 
+                        <path d="M 0 50 C 0 50, 150 50, 150 50 L 150 75 C 150 85, 0 85, 0 75 Z" transform="scale(1.2, 1) translate(-15, -10)" class="brim-style"/>
+                    </g>
+                    
+                    <!-- Dome (Using path to approximate border-radius: 50% on top) -->
+                    <path d="M 0 75 C 0 35, 150 35, 150 75 L 150 75 L 0 75 Z" class="dome-style"/>
+
+                    <!-- Lightning Icon (Centered on the dome) -->
+                    <g transform="translate(45, 40) scale(2.5)">
+                        <path d="${LIGHTNING_PATH}" class="icon-style"/>
+                    </g>
+                </svg>
+            `;
+            
+            const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgMarkup);
+            
+            const capImg = new Image();
+            capImg.onload = function() {
+                // Draw the cap image onto the canvas at the scaled position and size
+                ctx.drawImage(
+                    capImg, 
+                    capRelativeX, 
+                    capRelativeY, 
+                    capWidthScaled, 
+                    capHeightScaled
+                );
+
+                // 5. Generate the final image and trigger download
+                const dataURL = canvas.toDataURL('image/png');
+                const a = document.createElement('a');
+                a.href = dataURL;
+                a.download = `cap_profile_${Date.now()}.png`; // Unique filename
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+
+                showMessage("Image saved successfully!", 'bg-emerald-100', 'text-emerald-800');
+            };
+            capImg.onerror = function(e) {
+                console.error("Image loading error for SVG:", e);
+                showMessage("Error saving image. Ensure your browser allows canvas drawing from SVGs.", 'bg-rose-100', 'text-rose-800');
+            };
+
+            capImg.src = svgDataUrl;
+        }
+
+        /**
+         * Resets the application state.
+         */
+        function resetApp() {
+            profileImage.src = "";
+            profileImage.classList.add('opacity-0');
+            initialMessage.classList.remove('hidden');
+            draggableCap.classList.add('opacity-0');
+            
+            // Disable and reset controls
+            saveButton.disabled = true;
+            saveButton.classList.add('opacity-50', 'cursor-not-allowed');
+            sizeSlider.disabled = true;
+            sizeSlider.value = 1.0;
+            sizeValueSpan.textContent = '100%';
+
+            document.getElementById('file-upload').value = null; // Clear file input
+            
+            // Reset cap size and position
+            currentCapScale = 1.0;
+            draggableCap.style.width = `${BASE_CAP_WIDTH}px`;
+            draggableCap.style.height = `${BASE_CAP_HEIGHT}px`;
+            draggableCap.style.left = `calc(50% - ${BASE_CAP_WIDTH / 2}px)`;
+            draggableCap.style.top = `25%`;
+
+            showMessage("Application reset. Ready for a new picture.", 'bg-indigo-100', 'text-indigo-800');
+        }
+
+        // Initialize cap size on load
+        document.addEventListener('DOMContentLoaded', () => {
+             // Reset initial slider value and text display
+            sizeSlider.value = 1.0;
+            sizeValueSpan.textContent = '100%';
+            
+            // Set initial fixed size for the cap element while no image is loaded
+            draggableCap.style.width = `${BASE_CAP_WIDTH}px`;
+            draggableCap.style.height = `${BASE_CAP_HEIGHT}px`;
+            draggableCap.style.left = `calc(50% - ${BASE_CAP_WIDTH / 2}px)`;
+            draggableCap.style.top = `25%`;
+        });
+    </script>
+</body>
+</html>
